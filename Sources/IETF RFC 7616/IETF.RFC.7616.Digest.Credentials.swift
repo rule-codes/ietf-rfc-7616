@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension IETF.RFC.`7616`.Digest {
 
+    @Memberwise
     @frozen public struct Credentials: Hashable {
 
         public let username: Username
@@ -12,27 +15,10 @@ extension IETF.RFC.`7616`.Digest {
 
         public let use: Use
 
+        @Default(nil)
         public let opaque: String?
 
         public let response: String
-
-        public init(
-            username: Username,
-            realm: String,
-            target: String,
-            algorithm: Algorithm,
-            use: Use,
-            opaque: String? = nil,
-            response: String
-        ) {
-            self.username = username
-            self.realm = realm
-            self.target = target
-            self.algorithm = algorithm
-            self.use = use
-            self.opaque = opaque
-            self.response = response
-        }
     }
 }
 

@@ -1,30 +1,24 @@
+import Product_Macro
+
 extension IETF.RFC.`7616`.Digest {
 
+    @Memberwise
     @frozen public struct Info: Hashable {
 
+        @Default(nil)
         public let nextnonce: String?
 
+        @Default(nil)
         public let protection: Protection?
 
+        @Default(nil)
         public let rspauth: String?
 
+        @Default(nil)
         public let cnonce: String?
 
+        @Default(nil)
         public let count: UInt32?
-
-        public init(
-            nextnonce: String? = nil,
-            protection: Protection? = nil,
-            rspauth: String? = nil,
-            cnonce: String? = nil,
-            count: UInt32? = nil
-        ) {
-            self.nextnonce = nextnonce
-            self.protection = protection
-            self.rspauth = rspauth
-            self.cnonce = cnonce
-            self.count = count
-        }
     }
 }
 

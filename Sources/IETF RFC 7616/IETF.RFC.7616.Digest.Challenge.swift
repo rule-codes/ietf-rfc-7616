@@ -1,46 +1,33 @@
+import Product_Macro
+
 extension IETF.RFC.`7616`.Digest {
 
+    @Memberwise
     @frozen public struct Challenge: Hashable {
 
         public let realm: String
 
         public let nonce: String
 
+        @Default([Protection.authentication])
         public let protections: [Protection]
 
         public let algorithm: Algorithm
 
+        @Default([])
         public let protectionSpace: [String]
 
+        @Default(nil)
         public let opaque: String?
 
+        @Default(false)
         public let isStale: Bool
 
+        @Default(true)
         public let isUTF8: Bool
 
+        @Default(false)
         public let hashesUsername: Bool
-
-        public init(
-            realm: String,
-            nonce: String,
-            protections: [Protection] = [.authentication],
-            algorithm: Algorithm,
-            protectionSpace: [String] = [],
-            opaque: String? = nil,
-            isStale: Bool = false,
-            isUTF8: Bool = true,
-            hashesUsername: Bool = false
-        ) {
-            self.realm = realm
-            self.nonce = nonce
-            self.protections = protections
-            self.algorithm = algorithm
-            self.protectionSpace = protectionSpace
-            self.opaque = opaque
-            self.isStale = isStale
-            self.isUTF8 = isUTF8
-            self.hashesUsername = hashesUsername
-        }
     }
 }
 
