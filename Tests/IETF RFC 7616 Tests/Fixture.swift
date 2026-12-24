@@ -1,6 +1,6 @@
 import Byte
 import IETF_RFC_7616
-import NIST_FIPS_180_4
+import NIST_FIPS_180
 
 typealias Digest = IETF.RFC.`7616`.Digest
 
@@ -9,7 +9,7 @@ extension Digest.Hash {
     static let md5 = Self(IETF.RFC.`9110`.Token(unchecked: "MD5")) { MD5.digest($0) }
 
     static let sha256 = Self(IETF.RFC.`9110`.Token(unchecked: "SHA-256")) { bytes in
-        NIST.FIPS.`180-4`.SHA256.digest(bytes.span.bytes).bytes.map(\.bitPattern)
+        NIST.FIPS.`180`.SHA256.digest(bytes.span.bytes).bytes.map(\.bitPattern)
     }
 }
 
