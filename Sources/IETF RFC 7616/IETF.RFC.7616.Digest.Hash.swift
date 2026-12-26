@@ -1,6 +1,6 @@
 extension IETF.RFC.`7616`.Digest {
 
-    @frozen public struct Hash: Sendable {
+    @frozen public struct Hash {
 
         public let name: IETF.RFC.`9110`.Token
 

@@ -1,6 +1,6 @@
 extension IETF.RFC.`7616`.Digest {
 
-    @frozen public struct Secret: Sendable {
+    @frozen public struct Secret {
 
         public let hash: Hash
 
