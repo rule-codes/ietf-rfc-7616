@@ -39,6 +39,12 @@ struct `IETF.RFC.7616.Digest.Challenge Tests` {
         #expect(throws: Digest.Error.invalid(.realm)) { try challenge.headerValue() }
     }
 
+    @Test
+    func `a challenge that offers no protection cannot be written`() {
+        let challenge = Digest.Challenge(realm: "r", nonce: "n", protections: [], algorithm: .md5)
+        #expect(throws: Digest.Error.missing(.qop)) { try challenge.headerValue() }
+    }
+
     @Test(arguments: [
         (#"Digest nonce="n", qop="auth""#, Digest.Parameter.realm),
         (#"Digest realm="r", qop="auth""#, .nonce),
@@ -69,6 +75,8 @@ struct `IETF.RFC.7616.Digest.Challenge Tests` {
         (#"Digest realm="r", realm="s""#, .duplicate(.realm)),
         (#"Digest realm="r" nonce="n""#, .malformed),
         (#"Digest realm="r"#, .malformed),
+        (#"Digest realm="r", ="s""#, .malformed),
+        (#"Digest realm="r", "s""#, .malformed),
         (#"realm="r""#, .malformed),
         (#"Digest realm="r", nonce="n", qop="auth", algorithm="a b""#, .invalid(.algorithm)),
         (#"Digest realm="r", nonce="n", qop="auth", Basic realm="r""#, .malformed),
@@ -85,6 +93,18 @@ struct `IETF.RFC.7616.Digest.Challenge Tests` {
         let challenges = try Digest.Challenge.all(in: field)
         #expect(challenges.map(\.nonce) == ["1", "2"])
         #expect(challenges.map(\.algorithm) == [.md5, .sha256])
+    }
+
+    @Test(arguments: [
+        "Digest realm = \"r\", nonce\t=\t1, qop=auth",
+        " ,, Digest realm=r,nonce=1 ,\t, qop=auth , ",
+        "Negotiate YWJj== , Digest realm=r, nonce=1, qop=auth",
+        "Digest realm=r, nonce=1, qop=auth, Negotiate YWJj==",
+        "Digest realm=r, nonce=1, qop=auth, Negotiate",
+    ])
+    func `optional white space and empty elements change nothing`(field: String) throws {
+        let challenge = Digest.Challenge(realm: "r", nonce: "1", algorithm: .md5, isUTF8: false)
+        #expect(try Digest.Challenge.all(in: field) == [challenge])
     }
 
     @Test

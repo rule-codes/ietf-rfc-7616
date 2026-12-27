@@ -36,9 +36,30 @@ struct `IETF.RFC.7616.Digest.Credentials Tests` {
         #expect(throws: Digest.Error.missing(parameter)) { try Digest.Credentials(Self.field(without: parameter)) }
     }
 
-    @Test(arguments: ["1", "+0000001", "-0000000", "0000000g", "000000001"])
+    @Test(arguments: ["1", "+0000001", "-0000000", "0000000g", "000000001", " 0000001", "0x000001"])
     func `a count that is not eight hexadecimal digits is refused`(count: String) {
         #expect(throws: Digest.Error.invalid(.nc)) { try Digest.Credentials(Self.field(replacing: [.nc: count])) }
+    }
+
+    @Test(arguments: [
+        (UInt32.min, "00000000"), (1, "00000001"), (0x0123_ABCD, "0123abcd"), (.max, "ffffffff"),
+    ])
+    func `a count is eight lowercase digits, read in either case`(count: UInt32, text: String) throws {
+        let use = Digest.Use(nonce: "n", count: count, cnonce: "c", protection: .authentication)
+        let credentials = Digest.Credentials(
+            username: .plain("Mufasa"),
+            realm: "r",
+            target: "/",
+            algorithm: .md5,
+            use: use,
+            response: "00"
+        )
+        #expect(
+            try credentials.headerValue() == #"Digest username="Mufasa", realm="r", uri="/", algorithm=MD5, nonce="n", "#
+                + #"nc=\#(text), cnonce="c", qop=auth, response="00""#
+        )
+        #expect(try Digest.Credentials(Self.field(replacing: [.nc: text])).use == use)
+        #expect(try Digest.Credentials(Self.field(replacing: [.nc: text.uppercased()])).use == use)
     }
 
     @Test
@@ -65,11 +86,33 @@ struct `IETF.RFC.7616.Digest.Credentials Tests` {
 
     @Test(arguments: [
         "username*=UTF-8''a, username=\"a\"", "username*=UTF-8''a, userhash=true", "username*=latin1''a",
-        "username*=UTF-8''%C3", "username*=UTF-8''%4", "username*=a",
+        "username*=UTF-8''%C3", "username*=UTF-8''%4", "username*=UTF-8''%4g", "username*=a", "username*=UTF-8'a",
+        "username*=\"UTF-8''a b\"", "username*=UTF-8''a'b", "username*=UTF-8''a*b", "username*=\"UTF-8''ä\"",
     ])
     func `a wrong extended user name is refused`(username: String) {
         let text = Self.field(without: .username) + ", " + username
         #expect(throws: Digest.Error.invalid(.extendedUsername)) { try Digest.Credentials(text) }
+    }
+
+    @Test
+    func `the extended parameter writes only the characters of RFC 8187 as they are`() throws {
+        let literals = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$&+-.^_`|~"
+        let escaped = "\u{0} \"%'()*,/:;<=>?@[\\]{}\u{7F}é"
+        let credentials = Digest.Credentials(
+            username: .plain(literals + escaped),
+            realm: "r",
+            target: "/",
+            algorithm: .md5,
+            use: Digest.Use(nonce: "n", count: 1, cnonce: "c", protection: .authentication),
+            response: "00"
+        )
+        let text = try credentials.headerValue()
+        #expect(
+            text == "Digest username*=UTF-8''" + literals
+                + "%00%20%22%25%27%28%29%2A%2C%2F%3A%3B%3C%3D%3E%3F%40%5B%5C%5D%7B%7D%7F%C3%A9, "
+                + #"realm="r", uri="/", algorithm=MD5, nonce="n", nc=00000001, cnonce="c", qop=auth, response="00""#
+        )
+        #expect(try Digest.Credentials(text) == credentials)
     }
 
     static func credentials(

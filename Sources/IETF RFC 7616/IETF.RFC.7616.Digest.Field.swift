@@ -13,7 +13,12 @@ extension IETF.RFC.`7616`.Digest {
             self.input = ArraySlice([Byte](utf8: text))
             var isSeparated = true
             while true {
-                if skip(isSeparator: true) { isSeparated = true }
+                skip()
+                while input.first?.bitPattern == 0x2C {
+                    isSeparated = true
+                    _ = input.popFirst()
+                    skip()
+                }
                 guard !input.isEmpty else { return }
                 isSeparated = try element(isSeparated: isSeparated)
             }
@@ -55,42 +60,35 @@ extension IETF.RFC.`7616`.Digest.Field {
             skipToken68()
             return true
         }
-        guard let last = entries.indices.last else { throw .malformed }
-        input.removeFirst()
+        guard var entry = entries.popLast() else { throw .malformed }
+        _ = input.popFirst()
         skip()
         do throws(IETF.RFC.`9110`.Parameter.Error) {
             let value = try IETF.RFC.`9110`.Parameter.Value<ArraySlice<Byte>, [Byte]>().parse(&input)
-            entries[last].parameters.append(IETF.RFC.`9110`.Parameter(name: name, value: value))
+            entry.parameters.append(IETF.RFC.`9110`.Parameter(name: name, value: value))
         } catch {
             throw .malformed
         }
+        entries.append(entry)
         return false
     }
 
     private mutating func skipToken68() {
         let start = input
         while let byte = input.first?.bitPattern, byte == 0x2F || IETF.RFC.`9110`.Token.isTchar(byte) {
-            input.removeFirst()
+            _ = input.popFirst()
         }
         while input.first?.bitPattern == 0x3D {
-            input.removeFirst()
+            _ = input.popFirst()
         }
         skip()
         guard let next = input.first else { return }
         if next.bitPattern != 0x2C { input = start }
     }
 
-    @discardableResult
-    private mutating func skip(isSeparator: Bool = false) -> Bool {
-        var hasComma = false
-        while let byte = input.first?.bitPattern {
-            switch byte {
-            case 0x20, 0x09: break
-            case 0x2C where isSeparator: hasComma = true
-            default: return hasComma
-            }
-            input.removeFirst()
+    private mutating func skip() {
+        while let byte = input.first?.bitPattern, byte == 0x20 || byte == 0x09 {
+            _ = input.popFirst()
         }
-        return hasComma
     }
 }

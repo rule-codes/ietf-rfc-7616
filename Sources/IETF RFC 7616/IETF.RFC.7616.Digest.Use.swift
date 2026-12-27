@@ -1,3 +1,5 @@
+internal import IETF_RFC_4648
+
 extension IETF.RFC.`7616`.Digest {
 
     @frozen public struct Use: Hashable {
@@ -22,12 +24,11 @@ extension IETF.RFC.`7616`.Digest {
 extension IETF.RFC.`7616`.Digest.Use {
 
     static func text(_ count: UInt32) -> String {
-        let digits = String(count, radix: 16)
-        return String(repeating: "0", count: 8 - digits.utf8.count) + digits
+        String.hex(count, case: .lower)
     }
 
     static func count(_ text: String) -> UInt32? {
-        guard text.utf8.count == 8, !text.hasPrefix("+"), !text.hasPrefix("-") else { return nil }
-        return UInt32(text, radix: 16)
+        guard text.utf8.count == 8 else { return nil }
+        return UInt32(hexEncoded: text)
     }
 }

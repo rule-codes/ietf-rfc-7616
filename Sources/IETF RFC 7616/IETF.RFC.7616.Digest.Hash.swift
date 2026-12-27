@@ -1,3 +1,6 @@
+internal import Byte
+internal import IETF_RFC_4648
+
 extension IETF.RFC.`7616`.Digest {
 
     @frozen public struct Hash {
@@ -28,14 +31,6 @@ extension IETF.RFC.`7616`.Digest.Hash {
     }
 
     func hex(_ bytes: [UInt8]) -> String {
-        let digits = Array("0123456789abcdef".utf8)
-        let digest = function(bytes)
-        var result: [UInt8] = []
-        result.reserveCapacity(digest.count * 2)
-        for byte in digest {
-            result.append(digits[Int(byte >> 4)])
-            result.append(digits[Int(byte & 0x0F)])
-        }
-        return String(decoding: result, as: UTF8.self)
+        String.hex(function(bytes).map(Byte.init(bitPattern:)), case: .lower)
     }
 }

@@ -1,4 +1,3 @@
-internal import Byte
 internal import IETF_RFC_3986
 
 extension IETF.RFC.`7616`.Digest {
@@ -32,48 +31,25 @@ extension IETF.RFC.`7616`.Digest.Username {
             try writer.quoted(.username, name)
 
         case .plain(let name):
-            writer.plain(.extendedUsername, try Self.encoded(name))
+            writer.plain(.extendedUsername, Self.encoded(name))
         }
     }
 
-    private static func isLiteral(_ byte: UInt8) -> Bool {
-        IETF.RFC.`9110`.Token.isTchar(byte) && byte != 0x2A && byte != 0x27 && byte != 0x25
-    }
+    private static let literals = IETF.RFC.`3986`.ByteSet(
+        ascii: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$&+-.^_`|~"
+    )
 
-    private static func encoded(_ name: String) throws(IETF.RFC.`7616`.Digest.Error) -> String {
-        var buffer = [Byte](utf8: "UTF-8''")
-        for byte in name.utf8 {
-            guard !isLiteral(byte) else {
-                buffer.append(Byte(bitPattern: byte))
-                continue
-            }
-            do throws(IETF.RFC.`3986`.PercentEncoded.Error) {
-                try IETF.RFC.`3986`.PercentEncoded.coder.serialize(Byte(bitPattern: byte), into: &buffer)
-            } catch {
-                throw .invalid(.extendedUsername)
-            }
-        }
-        return String(decoding: buffer.map(\.bitPattern), as: UTF8.self)
+    private static func encoded(_ name: String) -> String {
+        let bytes = IETF.RFC.`3986`.percentEncode(name.utf8, allowing: literals)
+        return "UTF-8''" + String(decoding: bytes, as: UTF8.self)
     }
 
     private static func decoded(_ value: String) throws(IETF.RFC.`7616`.Digest.Error) -> String {
         let parts = value.split(separator: "'", maxSplits: 2, omittingEmptySubsequences: false)
-        guard parts.count == 3, parts[0].lowercased() == "utf-8" else { throw .invalid(.extendedUsername) }
-        var input = ArraySlice([Byte](utf8: String(parts[2])))
-        var bytes: [UInt8] = []
-        while let byte = input.first?.bitPattern {
-            if isLiteral(byte) {
-                input.removeFirst()
-                bytes.append(byte)
-                continue
-            }
-            do throws(IETF.RFC.`3986`.PercentEncoded.Error) {
-                bytes.append(try IETF.RFC.`3986`.PercentEncoded.coder.parse(&input).bitPattern)
-            } catch {
-                throw .invalid(.extendedUsername)
-            }
-        }
-        guard let name = String(validating: bytes, as: UTF8.self) else { throw .invalid(.extendedUsername) }
+        guard let charset = parts.first, let text = parts.dropFirst(2).first, charset.lowercased() == "utf-8",
+            IETF.RFC.`3986`.Grammar.isGrammarValid(text.utf8, allowedRawByte: { literals.contains($0) }),
+            let name = String(validating: IETF.RFC.`3986`.percentDecode(text.utf8), as: UTF8.self)
+        else { throw .invalid(.extendedUsername) }
         return name
     }
 }
