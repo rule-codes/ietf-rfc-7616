@@ -1,3 +1,5 @@
+internal import CPU
+
 extension IETF.RFC.`7616`.Digest {
 
     @frozen public struct Secret {
@@ -12,7 +14,10 @@ extension IETF.RFC.`7616`.Digest {
         }
 
         public init(username: String, realm: String, password: String, hash: Hash) {
-            self.init(hash: hash, value: hash.hex("\(username):\(realm):\(password)"))
+            var input = Array("\(username):\(realm):".utf8)
+            input.append(contentsOf: password.utf8)
+            CPU.Secret.mark(input.span.bytes)
+            self.init(hash: hash, value: hash.hex(input))
         }
     }
 }
@@ -24,17 +29,34 @@ extension IETF.RFC.`7616`.Digest.Secret {
         use: IETF.RFC.`7616`.Digest.Use,
         algorithm: IETF.RFC.`7616`.Digest.Algorithm
     ) throws(IETF.RFC.`7616`.Digest.Error) -> String {
+        let response = try digest(of: request, use: use, algorithm: algorithm)
+        CPU.Secret.release(response.utf8Span.span.bytes)
+        return response
+    }
+
+    private func digest(
+        of request: IETF.RFC.`7616`.Digest.Request,
+        use: IETF.RFC.`7616`.Digest.Use,
+        algorithm: IETF.RFC.`7616`.Digest.Algorithm
+    ) throws(IETF.RFC.`7616`.Digest.Error) -> String {
+        var key = Array(value.utf8)
+        CPU.Secret.mark(key.span.bytes)
         guard hash.computes(algorithm) else { throw .mismatch(.algorithm) }
-        let key = algorithm.isSession ? hash.hex("\(value):\(use.nonce):\(use.cnonce)") : value
+        if algorithm.isSession {
+            key.append(contentsOf: ":\(use.nonce):\(use.cnonce)".utf8)
+            CPU.Secret.mark(key.span.bytes)
+            key = Array(hash.hex(key).utf8)
+            CPU.Secret.mark(key.span.bytes)
+        }
         var message = "\(request.method):\(request.target)"
         if use.protection == .integrity {
             guard let body = request.body else { throw .body }
             message += ":" + hash.hex(body)
         }
         let count = IETF.RFC.`7616`.Digest.Use.text(use.count)
-        return hash.hex(
-            "\(key):\(use.nonce):\(count):\(use.cnonce):\(use.protection.rawValue):\(hash.hex(message))"
-        )
+        key.append(contentsOf: ":\(use.nonce):\(count):\(use.cnonce):\(use.protection.rawValue):\(hash.hex(message))".utf8)
+        CPU.Secret.mark(key.span.bytes)
+        return hash.hex(key)
     }
 
     func check(
@@ -44,7 +66,8 @@ extension IETF.RFC.`7616`.Digest.Secret {
         algorithm: IETF.RFC.`7616`.Digest.Algorithm,
         as parameter: IETF.RFC.`7616`.Digest.Parameter
     ) throws(IETF.RFC.`7616`.Digest.Error) {
-        let expected = try self.response(to: request, use: use, algorithm: algorithm)
+        let expected = try digest(of: request, use: use, algorithm: algorithm)
+        CPU.Secret.mark(expected.utf8Span.span.bytes)
         guard Self.isEqual(expected, response) else { throw .mismatch(parameter) }
     }
 
@@ -54,6 +77,6 @@ extension IETF.RFC.`7616`.Digest.Secret {
         for (left, right) in zip(expected.utf8, received.utf8) {
             difference |= left ^ right
         }
-        return difference == 0
+        return CPU.Secret.release(difference) == 0
     }
 }
