@@ -77,7 +77,7 @@ extension IETF.RFC.`7616`.Digest.Challenge {
         var writer = IETF.RFC.`7616`.Digest.Writer(scheme: .digest)
         try writer.quoted(.realm, realm)
         if !protectionSpace.isEmpty { try writer.quoted(.domain, protectionSpace.joined(separator: " ")) }
-        try writer.quoted(.qop, protections.map(\.rawValue).joined(separator: ", "))
+        try writer.quoted(.qop, protections.map { protection in protection.rawValue }.joined(separator: ", "))
         writer.plain(.algorithm, algorithm.description)
         try writer.quoted(.nonce, nonce)
         if let opaque { try writer.quoted(.opaque, opaque) }
